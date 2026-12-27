@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#2563eb">
+<title>Verbio — Голосовой ассистент</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%232563eb'/><text x='50' y='68' font-size='55' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>V</text></svg>">
+<style>
+  :root {
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 16px;
+  }
+  .app-container {
+    max-width: 960px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 768px) {
+    .app-container { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+  }
+  .header-bar {
+    max-width: 960px;
+    margin: 0 auto 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-logo {
+    width: 36px;
+    height: 36px;
+    background: var(--primary);
+    color: white;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 1.2rem;
+  }
+  .header-bar h1 { margin: 0; font-size: 1.4rem; letter-spacing: -0.5px; }
+  
+  /* Сетка календаря */
+  .cal-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .cal-nav button {
+    width: auto;
+    padding: 8px 14px;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+  }
+  .cal-month-title { font-weight: 700; font-size: 1.1rem; text-transform: capitalize; }
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+    text-align: center;
+  }
+  .cal-weekday {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--muted);
+    padding-bottom: 6px;
+  }
+  .cal-day {
+    aspect-ratio: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: 500;
+    position: relative;
+    border: 1px solid transparent;
+    transition: 0.15s;
+  }
+  .cal-day:hover { background: var(--bg); }
+  .cal-day.today { border-color: var(--primary); font-weight: 700; }
+  .cal-day.selected { background: var(--primary); color: white; }
+  .cal-day.empty { cursor: default; }
+  .cal-day.empty:hover { background: transparent; }
+  .dot {
+    width: 6px;
+    height: 6px;
+    background: var(--primary);
+    border-radius: 50%;
+    position: absolute;
+    bottom: 6px;
+  }
+  .cal-day.selected .dot { background: #ffffff; }
+
+  /* Форма и кнопки */
+  label { display: block; margin: 12px 0 6px; font-weight: 600; font-size: 0.9rem; }
+  input, textarea, select, button {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    font-size: 0.95rem;
+    font-family: inherit;
+  }
+  button {
+    background: var(--primary);
+    color: white;
+    border: none;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 12px;
+    transition: 0.15s;
+  }
+  button:hover { background: var(--primary-hover); }
+  .btn-sec { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+  .btn-sec:hover { background: #e2e8f0; }
+  .btn-row { display: flex; gap: 10px; }
+  .btn-small { width: auto; padding: 6px 12px; font-size: 0.85rem; margin-top: 0; }
+  .btn-danger { background: #fee2e2; color: #dc2626; }
+  .btn-danger:hover { background: #fecaca; }
+
+  /* Список заметок */
+  .day-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+    gap: 8px;
+  }
+  .day-header h2 { margin: 0; font-size: 1.15rem; }
+  .note-item {
+    background: var(--bg);
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 10px;
+    border-left: 4px solid var(--primary);
+  }
+  .note-item.done { opacity: 0.6; border-left-color: var(--muted); }
+  .note-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .note-time { font-weight: 700; color: var(--primary); font-size: 1rem; }
+  .note-text { margin-bottom: 10px; line-height: 1.4; }
+  .note-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+
+<div class="header-bar">
+  <div class="brand">
+    <div class="brand-logo">V</div>
+    <h1>Verbio</h1>
+  </div>
+  <button class="btn-sec btn-small" id="permBtn" onclick="enablePermissions()">🔔 Запустить Verbio</button>
+</div>
+
+<div class="app-container">
+  <div>
+    <div class="card" style="margin-bottom: 20px;">
+      <div class="cal-nav">
+        <button onclick="changeMonth(-1)">◀</button>
+        <div class="cal-month-title" id="monthTitle"></div>
+        <button onclick="changeMonth(1)">▶</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0; font-size: 1rem;">🔊 Голос Verbio</h3>
+      <label>Выберите диктора:</label>
+      <select id="voiceSelect"></select>
+      <label>Темп речи: <span id="rateVal">1.0</span>x</label>
+      <input type="range" id="rateRange" min="0.7" max="1.5" step="0.1" value="1.0" oninput="document.getElementById('rateVal').innerText = this.value">
+    </div>
+  </div>
+
+  <div>
+    <div class="card" style="margin-bottom: 20px;">
+      <h3 style="margin-top:0; font-size: 1.1rem;">➕ Новая запись на <span id="formDateLabel"></span></h3>
+      <label>Время:</label>
+      <input type="time" id="timeInput">
+      <label>Что нужно запомнить и озвучить:</label>
+      <textarea id="textInput" rows="2" placeholder="Например: Позвонить по поводу документов"></textarea>
+      <div class="btn-row">
+        <button onclick="addNote()">Сохранить в Verbio</button>
+        <button class="btn-sec" onclick="testVoice()">🔊 Тест</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="day-header">
+        <h2>📋 Расписание</h2>
+        <button class="btn-small" onclick="speakAllDay()">▶ Сводка дня</button>
+      </div>
+      <div id="notesList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let currentDate = new Date();
+  let selectedDateStr = formatDateISO(currentDate);
+  let notes = JSON.parse(localStorage.getItem('verbioNotes') || '[]');
+  let voices = [];
+
+  const monthNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const weekDays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+
+  function formatDateISO(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function formatReadableDate(isoStr) {
+    const [y, m, d] = isoStr.split('-');
+    return `${d}.${m}.${y}`;
+  }
+
+  function loadVoices() {
+    voices = window.speechSynthesis.getVoices().filter(v => v.lang.includes('ru') || v.lang.includes('RU'));
+    if (voices.length === 0) voices = window.speechSynthesis.getVoices();
+    const select = document.getElementById('voiceSelect');
+    select.innerHTML = voices.map((v, i) => `<option value="${i}">${v.name}</option>`).join('');
+  }
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+  loadVoices();
+
+  function enablePermissions() {
+    if ("Notification" in window) {
+      Notification.requestPermission().then(perm => {
+        if (perm === "granted") {
+          document.getElementById('permBtn').innerText = "✅ Verbio активен";
+        }
+      });
+    }
+    const todayCount = notes.filter(n => n.date === formatDateISO(new Date()) && !n.triggered).length;
+    speak(`Привет! Я Вербио. Звук и уведомления включены. На сегодня запланировано задач: ${todayCount}.`);
+  }
+
+  function speak(text) {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voiceIdx = document.getElementById('voiceSelect').value;
+    if (voices[voiceIdx]) utterance.voice = voices[voiceIdx];
+    utterance.lang = 'ru-RU';
+    utterance.rate = parseFloat(document.getElementById('rateRange').value);
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function testVoice() {
+    const txt = document.getElementById('textInput').value.trim() || "Я Вербио. Я готов читать ваши заметки.";
+    speak(txt);
+  }
+
+  function speakAllDay() {
+    const dayNotes = notes.filter(n => n.date === selectedDateStr).sort((a, b) => a.time.localeCompare(b.time));
+    if (dayNotes.length === 0) {
+      speak(`На ${formatReadableDate(selectedDateStr)} у вас пока нет ни одной задачи.`);
+      return;
+    }
+    const fullText = `Сводка от Вербио на ${formatReadableDate(selectedDateStr)}. Всего дел: ${dayNotes.length}. ` + 
+      dayNotes.map(n => `В ${n.time}: ${n.text}`).join('. ');
+    speak(fullText);
+  }
+
+  function renderCalendar() {
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+    document.getElementById('monthTitle').innerText = `${monthNames[month]} ${year}`;
+    document.getElementById('formDateLabel').innerText = formatReadableDate(selectedDateStr);
+
+    const grid = document.getElementById('calGrid');
+    grid.innerHTML = weekDays.map(d => `<div class="cal-weekday">${d}</div>`).join('');
+
+    const firstDay = new Date(year, month, 1).getDay();
+    const startOffset = firstDay === 0 ? 6 : firstDay - 1;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const todayStr = formatDateISO(new Date());
+
+    for (let i = 0; i < startOffset; i++) {
+      grid.innerHTML += `<div class="cal-day empty"></div>`;
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const hasNotes = notes.some(n => n.date === dateStr);
+      const isSelected = dateStr === selectedDateStr ? 'selected' : '';
+      const isToday = dateStr === todayStr ? 'today' : '';
+
+      grid.innerHTML += `
+        <div class="cal-day ${isSelected} ${isToday}" onclick="selectDate('${dateStr}')">
+          ${day}
+          ${hasNotes ? '<span class="dot"></span>' : ''}
+        </div>
+      `;
+    }
+  }
+
+  function changeMonth(delta) {
+    currentDate.setMonth(currentDate.getMonth() + delta);
+    renderCalendar();
+  }
+
+  function selectDate(dateStr) {
+    selectedDateStr = dateStr;
+    renderCalendar();
+    renderNotes();
+  }
+
+  function addNote() {
+    const time = document.getElementById('timeInput').value;
+    const text = document.getElementById('textInput').value.trim();
+    if (!time || !text) {
+      alert("Укажите время и текст заметки!");
+      return;
+    }
+    notes.push({
+      id: Date.now(),
+      date: selectedDateStr,
+      time: time,
+      text: text,
+      triggered: false
+    });
+    document.getElementById('textInput').value = '';
+    saveAll();
+  }
+
+  function deleteNote(id) {
+    notes = notes.filter(n => n.id !== id);
+    saveAll();
+  }
+
+  function toggleTriggered(id) {
+    const note = notes.find(n => n.id === id);
+    if (note) note.triggered = !note.triggered;
+    saveAll();
+  }
+
+  function saveAll() {
+    notes.sort((a, b) => a.time.localeCompare(b.time));
+    localStorage.setItem('verbioNotes', JSON.stringify(notes));
+    renderCalendar();
+    renderNotes();
+  }
+
+  function renderNotes() {
+    const list = document.getElementById('notesList');
+    const filtered = notes.filter(n => n.date === selectedDateStr);
+    if (filtered.length === 0) {
+      list.innerHTML = `<div style="color: var(--muted); text-align: center; padding: 20px;">На этот день задач нет.</div>`;
+      return;
+    }
+    list.innerHTML = filtered.map(n => `
+      <div class="note-item ${n.triggered ? 'done' : ''}">
+        <div class="note-top">
+          <span class="note-time">⏰ ${n.time}</span>
+          <span style="font-size: 0.8rem; color: var(--muted);">${n.triggered ? 'Озвучено' : 'Ожидает'}</span>
+        </div>
+        <div class="note-text">${n.text}</div>
+        <div class="note-actions">
+          <button class="btn-sec btn-small" onclick="speak('${n.text.replace(/'/g, "\\'")}')">🔊 Прочитать</button>
+          <button class="btn-sec btn-small" onclick="toggleTriggered(${n.id})">${n.triggered ? 'Повторить' : 'Готово'}</button>
+          <button class="btn-danger btn-small" onclick="deleteNote(${n.id})">Удалить</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  setInterval(() => {
+    const now = new Date();
+    const curDate = formatDateISO(now);
+    const curTime = now.toTimeString().slice(0, 5);
+
+    notes.forEach(note => {
+      if (!note.triggered && note.date === curDate && note.time === curTime) {
+        note.triggered = true;
+        saveAll();
+        speak(`Напоминание от Вербио на ${note.time}. ${note.text}`);
+        if ("Notification" in window && Notification.permission === "granted") {
+          new Notification(`Verbio • ${note.time}`, { body: note.text });
+        }
+      }
+    });
+  }, 5000);
+
+  renderCalendar();
+  renderNotes();
+</script>
+</body>
+</html>
